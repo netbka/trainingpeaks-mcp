@@ -83,6 +83,8 @@ class APIResponse:
     data: dict[str, Any] | list[Any] | None = None
     error_code: ErrorCode | None = None
     message: str = ""
+    # Set for statuses without an error code of their own, such as 400 or 500.
+    status_code: int | None = None
 
     @property
     def is_error(self) -> bool:
@@ -441,6 +443,7 @@ class TPClient:
             success=False,
             error_code=ErrorCode.API_ERROR,
             message=f"API error: {response.status_code}",
+            status_code=response.status_code,
         )
 
     async def get(self, endpoint: str, params: dict[str, Any] | None = None) -> APIResponse:
@@ -454,6 +457,10 @@ class TPClient:
             APIResponse.
         """
         return await self._request("GET", endpoint, params=params)
+
+    async def post_once(self, endpoint: str, json: dict[str, Any]) -> APIResponse:
+        """POST that is sent at most once, even when the answer is 401."""
+        return await self._request("POST", endpoint, json=json, _retry_on_401=False)
 
     async def post(self, endpoint: str, json: dict[str, Any] | list[Any] | None = None) -> APIResponse:
         """Make a POST request.

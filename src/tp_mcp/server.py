@@ -129,6 +129,8 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     stream=sys.stderr,
 )
+# httpx logs full URLs at INFO, and account checks carry emails and usernames in the path.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("tp-mcp")
 
 # The Server instance is constructed at the bottom of this module - SDK v2

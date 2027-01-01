@@ -20,6 +20,7 @@ read again, and the request is never repeated. The temporary password exists
 only inside the request and is never returned or logged.
 """
 
+import html
 import re
 import secrets
 import string
@@ -29,7 +30,7 @@ from urllib.parse import quote
 import httpx
 
 from tp_mcp.client import TPClient
-from tp_mcp.client.http import ErrorCode
+from tp_mcp.client.http import APIResponse, ErrorCode
 
 ATHLETE_TYPES: dict[str, int] = {
     "swimmer": 1,
@@ -48,7 +49,6 @@ _BASIC_USER_TYPE = 6
 _RESET_URL = "https://home.trainingpeaks.com/forgotpassword"
 _RESET_TIMEOUT = 30.0
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
-# These answers mean TrainingPeaks refused the request, so nothing was created.
 _REFUSED = {
     ErrorCode.AUTH_EXPIRED,
     ErrorCode.AUTH_INVALID,
@@ -56,6 +56,13 @@ _REFUSED = {
     ErrorCode.RATE_LIMITED,
     ErrorCode.FORBIDDEN_ENDPOINT,
 }
+
+
+def _was_refused(response: APIResponse) -> bool:
+    """TrainingPeaks answered no, so nothing was created."""
+    if response.error_code in _REFUSED:
+        return True
+    return response.status_code is not None and 400 <= response.status_code < 500
 
 
 def _error(code: str, message: str) -> dict[str, Any]:
@@ -168,7 +175,7 @@ async def tp_create_coached_athlete(
         return _error("VALIDATION_ERROR", f"athlete_type must be one of: {', '.join(ATHLETE_TYPES)}.")
 
     async with TPClient() as client:
-        user_data = await client._get_user_data()
+        user_data = await client.fetch_user_data_fresh()
         coach_id = (user_data or {}).get("personId")
         if not coach_id:
             return _error("AUTH_INVALID", "Could not resolve the coach account. Re-authenticate.")
@@ -187,7 +194,7 @@ async def tp_create_coached_athlete(
         if not free:
             return _error("USERNAME_TAKEN", "This username is already in use.")
 
-        response = await client.post(
+        response = await client.post_once(
             f"/coaches/v1/coaches/{coach_id}/athletes/primary",
             json={
                 "userType": _BASIC_USER_TYPE,
@@ -205,7 +212,7 @@ async def tp_create_coached_athlete(
 
         if response.success and isinstance(response.data, dict) and response.data.get("athleteId"):
             return _created(response.data, address, name, recovered=False)
-        if response.is_error and response.error_code in _REFUSED:
+        if response.is_error and _was_refused(response):
             code = response.error_code.value if response.error_code else "API_ERROR"
             return _error(code, response.message)
 
@@ -234,7 +241,7 @@ async def tp_request_password_reset(email_or_username: str) -> dict[str, Any]:
             answer = await http.post(
                 _RESET_URL,
                 data={
-                    "__RequestVerificationToken": token.group(1),
+                    "__RequestVerificationToken": html.unescape(token.group(1)),
                     "SubmitAction": "Index",
                     "EmailOrUsername": login,
                 },

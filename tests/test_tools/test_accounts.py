@@ -1,11 +1,12 @@
 """Account onboarding tools. Every account in these tests is invented."""
 
+import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
 
-from tp_mcp.client.http import APIResponse, ErrorCode
+from tp_mcp.client.http import APIResponse, ErrorCode, TPClient
 from tp_mcp.server import TOOLS
 from tp_mcp.tools import accounts
 
@@ -33,8 +34,7 @@ def _client(*, taken=False, free=True, post=None, roster=None):
 
     client = AsyncMock()
     client.get = AsyncMock(side_effect=answer)
-    client.post = AsyncMock(return_value=post)
-    client._get_user_data = AsyncMock(return_value=COACH)
+    client.post_once = AsyncMock(return_value=post)
     client.fetch_user_data_fresh = AsyncMock(return_value={**COACH, "athletes": roster or []})
     return client
 
@@ -51,8 +51,8 @@ async def test_creates_basic_account_with_the_captured_contract():
     client = _client(post=APIResponse(success=True, data=ENTRY))
     result, factory = await _create(client)
 
-    endpoint = client.post.await_args.args[0]
-    body = client.post.await_args.kwargs["json"]
+    endpoint = client.post_once.await_args.args[0]
+    body = client.post_once.await_args.kwargs["json"]
     password = body.pop("password")
     assert endpoint == "/coaches/v1/coaches/100/athletes/primary"
     assert body == {
@@ -85,7 +85,7 @@ async def test_never_creates_when_email_or_username_is_taken(state, code):
     client = _client(**state)
     result, _ = await _create(client)
     assert result["error_code"] == code
-    client.post.assert_not_awaited()
+    client.post_once.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -96,16 +96,40 @@ async def test_lost_answer_is_resolved_from_the_roster_without_a_second_create()
     assert result["athlete_id"] == 501
     assert result["recovered_from_roster"] is True
     assert "must-not-leak" not in str(result)
-    client.post.assert_awaited_once()
+    client.post_once.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_lost_answer_without_roster_entry_stays_unknown():
-    lost = APIResponse(success=False, error_code=ErrorCode.API_ERROR, message="API error: 500")
+    lost = APIResponse(success=False, error_code=ErrorCode.API_ERROR, message="API error: 500", status_code=500)
     client = _client(post=lost)
     result, _ = await _create(client)
     assert result["error_code"] == "OUTCOME_UNKNOWN"
-    client.post.assert_awaited_once()
+    client.post_once.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_a_plain_refusal_is_not_reported_as_unknown():
+    refused = APIResponse(
+        success=False, error_code=ErrorCode.API_ERROR, message="API error: 400", status_code=400
+    )
+    result, _ = await _create(_client(post=refused))
+    assert result["error_code"] == "API_ERROR"
+
+
+@pytest.mark.asyncio
+async def test_post_once_never_repeats_after_401():
+    client = TPClient()
+    client._client = AsyncMock()
+    client._client.request = AsyncMock(return_value=MagicMock(status_code=401))
+    client._ensure_access_token = AsyncMock(return_value=APIResponse(success=True))
+    response = await client.post_once("/x", json={})
+    assert response.error_code == ErrorCode.AUTH_EXPIRED
+    client._client.request.assert_awaited_once()
+
+
+def test_request_urls_with_emails_are_not_logged():
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
 
 
 @pytest.mark.asyncio
