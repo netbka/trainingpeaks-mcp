@@ -30,6 +30,7 @@ ROSTER = [
         "firstName": "Stevan",
         "lastName": "Coach",
         "email": "stevan@example.com",
+        "userName": "stevancoach",
         "coachedBy": 100,
         # Premium-ish fields (passthrough). Active premium = future expireOn.
         "expireOn": "2099-01-01T00:00:00",
@@ -218,7 +219,7 @@ class TestListAthletesShape:
         passthrough so a caller can correlate fields against known coach-paid
         vs self-paid vs free athletes."""
         instance = _mock_client(
-            _get_user_data={"personId": 100, "email": "stevan@example.com",
+            fetch_user_data_fresh={"personId": 100, "email": "stevan@example.com",
                             "athletes": ROSTER},
         )
         with patch("tp_mcp.tools.profile.TPClient") as mock_client:
@@ -229,6 +230,7 @@ class TestListAthletesShape:
         coach, charlotte = result["athletes"]
         assert coach["is_self"] is True and coach["athlete_id"] == 100
         assert coach["email"] == "stevan@example.com"
+        assert coach["username"] == "stevancoach"
         assert charlotte["email"] == "charlotte@example.com"
         # account block carries the raw fields + the derived tier
         assert coach["account"]["athlete_type"] == 1

@@ -190,7 +190,7 @@ async def tp_get_profile() -> dict[str, Any]:
 async def tp_list_athletes() -> dict[str, Any]:
     """List athletes available to this account (coach accounts).
 
-    Each entry carries ``athlete_id``, ``name``, ``email``, ``is_self``
+    Each entry carries ``athlete_id``, ``name``, ``email``, ``username``, ``is_self``
     plus an ``account`` sub-dict. The most useful key there is ``tier`` — one of
     ``premium_self`` / ``premium_coach`` / ``premium_trial`` / ``basic`` —
     matching the «Account Type» label in the TP UI (derivation verified live
@@ -200,7 +200,8 @@ async def tp_list_athletes() -> dict[str, Any]:
     ``last_upgrade_on``). See ``_account_fields`` / ``_derive_tier``.
     """
     async with TPClient() as client:
-        user_data = await client._get_user_data()
+        # A long-running server must see athletes who joined after it started.
+        user_data = await client.fetch_user_data_fresh()
 
         if not user_data:
             return {
@@ -232,6 +233,7 @@ async def tp_list_athletes() -> dict[str, Any]:
                 "athlete_id": a.get("athleteId"),
                 "name": f"{first} {last}".strip(),
                 "email": a.get("email"),
+                "username": a.get("userName"),
                 "is_self": is_self,
                 "account": _account_fields(a),
             })
