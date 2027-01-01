@@ -261,7 +261,8 @@ async def tp_get_athlete_by_email(email: str) -> dict[str, Any]:
         }
 
     async with TPClient() as client:
-        user_data = await client._get_user_data()
+        # The athlete may have joined seconds ago, so the cached roster is not enough.
+        user_data = await client.fetch_user_data_fresh()
         if not user_data:
             return {
                 "isError": True,

@@ -179,6 +179,10 @@ delete contract is verified.
 | `tp_get_profile` | Get athlete profile |
 | `tp_auth_status` | Check authentication status |
 | `tp_list_athletes` | List athletes (coach accounts) |
+| `tp_check_username_availability` | Check whether a TrainingPeaks username is free |
+| `tp_check_email_registration_status` | Check whether an email already has an account |
+| `tp_create_coached_athlete` | Create a free Basic athlete attached to the coach |
+| `tp_request_password_reset` | Ask TrainingPeaks to email a password reset link |
 | `tp_refresh_auth` | Re-authenticate from browser cookie |
 
 ---
