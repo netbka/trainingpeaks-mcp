@@ -1,5 +1,11 @@
 """MCP tools for TrainingPeaks."""
 
+from tp_mcp.tools.accounts import (
+    tp_check_email_registration_status,
+    tp_check_username_availability,
+    tp_create_coached_athlete,
+    tp_request_password_reset,
+)
 from tp_mcp.tools.analyze import tp_analyze_workout
 from tp_mcp.tools.atp import tp_get_atp
 from tp_mcp.tools.auth_status import tp_auth_status
@@ -130,6 +136,10 @@ __all__ = [
     "tp_delete_workout_file",
     "tp_download_workout_file",
     "tp_get_athlete_by_email",
+    "tp_check_email_registration_status",
+    "tp_check_username_availability",
+    "tp_create_coached_athlete",
+    "tp_request_password_reset",
     "tp_get_athlete_settings",
     "tp_get_atp",
     "tp_list_training_plans",

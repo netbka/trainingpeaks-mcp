@@ -603,6 +603,16 @@ class TPClient:
         TPClient._cached_user_data = user_data
         return user_data
 
+    @classmethod
+    def clear_user_data_cache(cls) -> None:
+        """Forget the cached user and roster after a roster change."""
+        cls._cached_user_data = None
+
+    async def fetch_user_data_fresh(self) -> dict | None:
+        """Read the user and roster from TrainingPeaks, bypassing the cache."""
+        self.clear_user_data_cache()
+        return await self._get_user_data()
+
     async def ensure_athlete_id(self) -> int | None:
         """Get athlete ID, resolving coach athlete targeting via context var.
 

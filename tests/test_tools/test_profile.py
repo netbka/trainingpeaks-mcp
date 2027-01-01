@@ -244,7 +244,7 @@ class TestGetAthleteByEmail:
     @pytest.mark.asyncio
     async def test_finds_roster_athlete_case_insensitively(self):
         instance = _mock_client(
-            _get_user_data={"personId": 100, "email": "stevan@example.com",
+            fetch_user_data_fresh={"personId": 100, "email": "stevan@example.com",
                             "athletes": ROSTER},
         )
         with patch("tp_mcp.tools.profile.TPClient") as mock_client:
@@ -261,7 +261,7 @@ class TestGetAthleteByEmail:
     @pytest.mark.asyncio
     async def test_returns_found_false_when_email_is_not_in_roster(self):
         instance = _mock_client(
-            _get_user_data={"personId": 100, "email": "stevan@example.com",
+            fetch_user_data_fresh={"personId": 100, "email": "stevan@example.com",
                             "athletes": ROSTER},
         )
         with patch("tp_mcp.tools.profile.TPClient") as mock_client:
@@ -274,7 +274,7 @@ class TestGetAthleteByEmail:
     async def test_never_picks_one_when_email_is_ambiguous(self):
         duplicate = dict(ROSTER[1], athleteId=202)
         instance = _mock_client(
-            _get_user_data={"personId": 100, "email": "stevan@example.com",
+            fetch_user_data_fresh={"personId": 100, "email": "stevan@example.com",
                             "athletes": [*ROSTER, duplicate]},
         )
         with patch("tp_mcp.tools.profile.TPClient") as mock_client:

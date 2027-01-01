@@ -57,6 +57,10 @@ from tp_mcp.tools import (
     tp_delete_workout_file,
     tp_download_workout_file,
     tp_get_athlete_by_email,
+    tp_check_email_registration_status,
+    tp_check_username_availability,
+    tp_create_coached_athlete,
+    tp_request_password_reset,
     tp_get_athlete_settings,
     tp_get_atp,
     tp_get_availability,
@@ -198,6 +202,73 @@ TOOLS = [
                 },
             },
             "required": ["email"],
+        },
+    ),
+    Tool(
+        name="tp_check_username_availability",
+        description=(
+            "Check whether a TrainingPeaks username is free. Advisory only: another "
+            "signup can take it before the account is created."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {"username": {"type": "string", "description": "Username to check."}},
+            "required": ["username"],
+        },
+    ),
+    Tool(
+        name="tp_check_email_registration_status",
+        description=(
+            "Check whether an email already has any TrainingPeaks account. If it does, "
+            "use the coach invite link instead of creating an account."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {"email": {"type": "string", "description": "Email address to check."}},
+            "required": ["email"],
+        },
+    ),
+    Tool(
+        name="tp_create_coached_athlete",
+        description=(
+            "Create a real TrainingPeaks athlete account attached to the current coach. "
+            "Always the free Basic type. Call only after the athlete has confirmed every "
+            "field. Not repeatable: after OUTCOME_UNKNOWN check tp_get_athlete_by_email, "
+            "never create again. Follow with tp_request_password_reset so the athlete "
+            "sets their own password."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "email": {"type": "string", "description": "Athlete's own email address."},
+                "first_name": {"type": "string", "description": "First name."},
+                "last_name": {"type": "string", "description": "Last name."},
+                "username": {"type": "string", "description": "TrainingPeaks username."},
+                "gender": {"type": "string", "enum": ["male", "female"]},
+                "athlete_type": {
+                    "type": "string",
+                    "enum": [
+                        "swimmer", "runner", "duathlete", "triathlete", "other",
+                        "cyclist", "mountain_biker", "adventure_racer", "climber",
+                    ],
+                    "default": "runner",
+                },
+            },
+            "required": ["email", "first_name", "last_name", "username", "gender"],
+        },
+    ),
+    Tool(
+        name="tp_request_password_reset",
+        description=(
+            "Ask TrainingPeaks to email a password reset link. TrainingPeaks answers the "
+            "same for unknown accounts, so success does not prove the account exists."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "email_or_username": {"type": "string", "description": "Account email or username."},
+            },
+            "required": ["email_or_username"],
         },
     ),
     Tool(
@@ -1544,6 +1615,9 @@ TOOLS = [
 _ATHLETE_EXEMPT_TOOLS = {
     "tp_auth_status", "tp_refresh_auth", "tp_validate_structure",
     "tp_list_athletes", "tp_get_athlete_by_email", "tp_get_workout_types",
+    # Account onboarding runs as the coach and names its athlete explicitly.
+    "tp_check_username_availability", "tp_check_email_registration_status",
+    "tp_create_coached_athlete", "tp_request_password_reset",
     # Coach-scoped — enumerates methods under the caller's own user, not an athlete.
     "tp_get_zone_methods",
     # Offline exercise-library search — not athlete-scoped.
@@ -1574,7 +1648,7 @@ for _tool in TOOLS:
 # every tool.
 # ---------------------------------------------------------------------------
 
-_READ_ONLY_PREFIXES = ("tp_get_", "tp_list_", "tp_download_", "tp_search_", "tp_validate_", "tp_analyze_")
+_READ_ONLY_PREFIXES = ("tp_get_", "tp_list_", "tp_download_", "tp_search_", "tp_validate_", "tp_analyze_", "tp_check_")
 _READ_ONLY_EXTRA = {"tp_auth_status", "tp_ai_generate_workout"}
 
 # Irrecoverable data removal. Everything else that writes is recoverable by a
@@ -1601,6 +1675,7 @@ _NON_IDEMPOTENT_WRITES = {
     "tp_apply_training_plan",
     "tp_copy_workout",
     "tp_create_availability",
+    "tp_create_coached_athlete",
     "tp_create_equipment",
     "tp_create_event",
     "tp_create_group",
@@ -1611,6 +1686,7 @@ _NON_IDEMPOTENT_WRITES = {
     "tp_create_workout",
     "tp_create_zones",
     "tp_log_metrics",
+    "tp_request_password_reset",
     "tp_schedule_library_workout",
     "tp_upload_workout_file",
 }
@@ -1670,6 +1746,25 @@ async def _h_get_profile(args): return await tp_get_profile()
 @_handler("tp_get_athlete_by_email")
 async def _h_get_athlete_by_email(args):
     return await tp_get_athlete_by_email(email=args["email"])
+
+@_handler("tp_check_username_availability")
+async def _h_check_username(args):
+    return await tp_check_username_availability(username=args["username"])
+
+@_handler("tp_check_email_registration_status")
+async def _h_check_email(args):
+    return await tp_check_email_registration_status(email=args["email"])
+
+@_handler("tp_create_coached_athlete")
+async def _h_create_coached_athlete(args):
+    return await tp_create_coached_athlete(
+        email=args["email"], first_name=args["first_name"], last_name=args["last_name"],
+        username=args["username"], gender=args["gender"],
+        athlete_type=args.get("athlete_type", "runner"))
+
+@_handler("tp_request_password_reset")
+async def _h_request_password_reset(args):
+    return await tp_request_password_reset(email_or_username=args["email_or_username"])
 
 @_handler("tp_list_athletes")
 async def _h_list_athletes(args): return await tp_list_athletes()
